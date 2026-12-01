@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>论文引用小助手</title>
+<style>
+  :root {
+    --primary: #2563eb; --primary-dark: #1d4ed8;
+    --bg: #f1f5f9; --card: #ffffff; --text: #0f172a;
+    --muted: #64748b; --border: #e2e8f0; --ok: #16a34a; --warn: #d97706;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+         background: var(--bg); color: var(--text); margin: 0; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+  header { text-align: center; margin: 12px 0 28px; }
+  header h1 { margin: 0 0 6px; font-size: 26px; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border);
+          border-radius: 12px; padding: 20px 22px; margin-bottom: 18px;
+          box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  .card h2 { font-size: 17px; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+  .stepno { display: inline-flex; width: 24px; height: 24px; border-radius: 50%;
+            background: var(--primary); color: #fff; font-size: 14px;
+            align-items: center; justify-content: center; flex: none; }
+  .hint { color: var(--muted); font-size: 13px; margin: 4px 0 12px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button { background: var(--primary); color: #fff; border: none;
+           border-radius: 8px; padding: 9px 18px; font-size: 14px;
+           cursor: pointer; font-family: inherit; }
+  button:hover { background: var(--primary-dark); }
+  button:disabled { background: #94a3b8; cursor: not-allowed; }
+  button.ghost { background: #fff; color: var(--primary);
+                 border: 1px solid var(--primary); }
+  button.ghost:hover { background: #eff6ff; }
+  button.small { padding: 5px 12px; font-size: 13px; }
+  input[type=file], textarea, select, input[type=number] {
+    font-family: inherit; font-size: 14px; }
+  textarea { width: 100%; border: 1px solid var(--border); border-radius: 8px;
+             padding: 10px; resize: vertical; }
+  select { padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+  input[type=number] { padding: 8px; border: 1px solid var(--border);
+                       border-radius: 8px; width: 80px; }
+  .statusline { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .statusline b { color: var(--text); }
+  .msg { border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-top: 10px; }
+  .msg.ok { background: #f0fdf4; color: var(--ok); border: 1px solid #bbf7d0; }
+  .msg.err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .msg.warn { background: #fffbeb; color: var(--warn); border: 1px solid #fde68a; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { background: #eff6ff; color: var(--primary-dark); border-radius: 20px;
+          padding: 3px 10px; font-size: 12px; cursor: pointer; user-select: none; }
+  .chip:hover { background: #dbeafe; }
+  .sent { border: 1px solid var(--border); border-radius: 10px;
+          padding: 14px 16px; margin-bottom: 14px; }
+  .sent .q { font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
+  .cand { display: flex; gap: 10px; align-items: flex-start; padding: 10px;
+          border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px;
+          cursor: pointer; font-size: 13px; }
+  .cand:hover { background: #f8fafc; }
+  .cand.sel { border-color: var(--primary); background: #eff6ff; }
+  .cand input { margin-top: 3px; pointer-events: none; }
+  .cand .info { flex: 1; }
+  .cand .fmt { line-height: 1.55; }
+  .cand .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .sentbar { display: flex; align-items: center; gap: 12px;
+             margin-top: 4px; flex-wrap: wrap; }
+  .mini { font-size: 12px; padding: 5px 12px; border-radius: 6px;
+          border: 1px solid var(--border); background: #fff;
+          color: var(--muted); cursor: pointer; }
+  .mini:hover { border-color: var(--primary); color: var(--primary); }
+  .mini.on { background: #f1f5f9; border-color: var(--primary);
+             color: var(--primary-dark); font-weight: 600; }
+  .cand.extra { border-style: dashed; }
+  .pickstate { font-size: 12px; color: var(--muted); }
+  .hidden { display: none; }
+  .spin { display: inline-block; width: 14px; height: 14px;
+          border: 2px solid #fff; border-top-color: transparent;
+          border-radius: 50%; animation: sp .8s linear infinite;
+          vertical-align: -2px; margin-right: 6px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .topbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+            margin-top: 14px; }
+  label.radio { font-size: 14px; margin-right: 14px; cursor: pointer; }
+  code.plh { background: #f1f5f9; padding: 1px 5px; border-radius: 4px;
+             font-size: 12px; color: var(--primary-dark); }
+  #preview { background: #f8fafc; border: 1px dashed var(--border);
+             border-radius: 8px; padding: 10px 14px; font-size: 13px;
+             margin-top: 10px; color: #334155; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📚 论文引用小助手</h1>
+    <p>上传论文 → 匹配文献 → 自动插入引用和参考文献表</p>
+  </header>
+
+  <!-- 第 1 步 -->
+  <div class="card">
+    <h2><span class="stepno">1</span>上传论文</h2>
+    <p class="hint">支持 Word (.docx)、PDF、txt、md，也可以直接粘贴文字。Word 原文导出时会保留图片、表格和全部格式。</p>
+    <div class="row">
+      <input type="file" id="paperFile" accept=".docx,.pdf,.txt,.md">
+      <button class="ghost small" onclick="uploadPaper()">上传这份文件</button>
+      <button class="ghost small" onclick="loadExample('paper')">🧪 载入示例论文（试用）</button>
+    </div>
+    <p class="hint" style="margin-top:14px">或者把论文文字粘贴到这里：</p>
+    <textarea id="paperText" rows="5" placeholder="把论文正文粘贴到这里…"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost small" onclick="uploadText()">使用粘贴内容</button>
+    </div>
+    <div id="paperMsg"></div>
+    <div class="statusline" id="paperStatus">尚未上传论文</div>
+  </div>
+
+  <!-- 第 2 步 -->
+  <div class="card">
+    <h2><span class="stepno">2</span>准备文献库（可跳过）</h2>
+    <p class="hint">有文献库就上传（BibTeX .bib / RIS .ris / CSV .csv）；<b>没有库也完全没问题</b>——下一步勾选"联网检索"即可，工具会自动去 Semantic Scholar / OpenAlex 等国际学术数据库帮你找文献。</p>
+    <p class="hint" style="color:#b91c1c"><b>想要知网的文献？知网没有开放接口，工具无法直接登录知网检索。</b>但推荐这样做：在知网搜索并勾选相关文献 → 点"导出与分析 → 导出文献 → EndNote 格式"下载文件 → 在这里上传，就能用知网的权威文献来引用了。百度学术、万方导出的 EndNote/RIS 格式同样支持。</p>
+    <div class="row">
+      <input type="file" id="libFile" accept=".bib,.ris,.csv,.enw,.ciw,.txt">
+      <button class="ghost small" onclick="uploadLib()">上传文献库</button>
+      <button class="ghost small" onclick="loadExample('library')">🧪 载入示例文献库</button>
+      <button class="ghost small" onclick="clearLib()">清空文献库</button>
+    </div>
+    <p class="hint" style="margin-top:14px">也可以粘贴文献文本（BibTeX 或知网导出的 EndNote 格式）：</p>
+    <textarea id="libText" rows="3" placeholder="@article{xxx, ...}"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost small" onclick="uploadLibText()">添加粘贴的文献</button>
+    </div>
+    <div id="libMsg"></div>
+    <div class="statusline" id="libStatus">文献库：0 条</div>
+  </div>
+
+  <!-- 第 3 步 -->
+  <div class="card">
+    <h2><span class="stepno">3</span>设置引用格式并生成建议</h2>
+    <p class="hint">选好参考文献表格式；也可以选"自定义格式"，用占位符自己拼出学校要求的样式。</p>
+    <div>
+      <label class="radio"><input type="radio" name="style" value="gb7714" checked onchange="onStyle()"> GB/T 7714-2015（国内默认）</label>
+      <label class="radio"><input type="radio" name="style" value="apa" onchange="onStyle()"> APA</label>
+      <label class="radio"><input type="radio" name="style" value="custom" onchange="onStyle()"> 自定义格式</label>
+    </div>
+    <div id="customBox" class="hidden">
+      <p class="hint">可用占位符（点击即插入）：</p>
+      <div class="chips" id="chips"></div>
+      <p class="hint" style="margin-top:10px">套用预设模板（选一个再改）：</p>
+      <div class="chips" id="presets"></div>
+      <p class="hint" style="margin-top:10px">模板示例（可直接改成你学校的写法）：</p>
+      <textarea id="tpl" rows="2">{authors}. {title}[{type}]. {journal}, {year}, {volume}({issue}): {pages}.</textarea>
+      <div id="tplMsg"></div>
+    </div>
+    <div id="preview"></div>
+    <div class="row" style="margin-top:14px">
+      <span>每个句子最多推荐：</span>
+      <input type="number" id="topn" value="3" min="1" max="8">
+      <span style="margin-left:10px">整篇目标文献总数：</span>
+      <input type="number" id="refTarget" value="20" min="0" max="200"
+             oninput="updateExpStatus()"
+             title="最终参考文献表里最多出现多少篇不同的文献；设为 0 表示不限制">
+      <label class="radio"><input type="checkbox" id="online"> 联网检索（没有文献库时勾选）</label>
+    </div>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;font-size:13px;color:var(--primary-dark)">🧠 可选：AI 逐句核对（需要 DeepSeek API Key，可显著提高引用可靠性）</summary>
+      <div class="row" style="margin-top:8px">
+        <input id="apiKey" type="password" placeholder="粘贴 DeepSeek API Key（sk-...），不用可不填"
+               style="flex:1;border:1px solid var(--border);border-radius:8px;padding:8px">
+        <button class="ghost small" onclick="saveKey()">保存 Key</button>
+      </div>
+      <p class="hint">填了 Key 并重新生成后，工具会调用大模型判断"文献摘要是否支撑论文这句话"，每句核对第一条候选。国内文献质量参差时这一步最有效。没有 Key 也不影响其他功能。</p>
+    </details>
+    <div class="row" style="margin-top:14px">
+      <button id="genBtn" onclick="generate()">🔎 生成引用建议</button>
+    </div>
+    <div id="genMsg"></div>
+  </div>
+
+  <!-- 第 4 步 -->
+  <div class="card">
+    <h2><span class="stepno">4</span>挑选文献并导出</h2>
+    <p class="hint"><b>点一下候选 = 选中，再点一下同一条 = 取消</b>；也可以点每句下方的「⊘ 本句不引用」，导出时这句就不会插入编号。挑选会自动保存，刷新页面不会丢。想控制整篇论文的文献数量（比如 20 篇），填好第 3 步的"目标文献总数"后点"按目标数量智能分配"。</p>
+    <div class="topbar">
+      <button class="ghost small" onclick="takeFirst()">一键采用（每句取第一条）</button>
+      <button class="ghost small" onclick="autoFill()">按目标数量智能分配</button>
+      <button class="ghost small" onclick="clearAll()">🗑 清空所有选择</button>
+      <button class="small" onclick="doExport('inline')" id="expInline">导出：保留原格式的 Word</button>
+      <button class="ghost small" onclick="doExport('new')">导出：通用版 Word</button>
+      <button class="ghost small" onclick="doExport('txt')">导出：纯文本</button>
+    </div>
+    <div class="statusline" id="expStatus"></div>
+    <div id="sugList" style="margin-top:16px"></div>
+  </div>
+</div>
+
+<script>
+const PLH = {
+  authors:'作者列表', author:'第一作者', title:'文献标题', type:'类型码',
+  journal:'期刊/会议名', year:'年份', volume:'卷', issue:'期',
+  pages:'页码', doi:'DOI'
+};
+const PRESETS = {
+  'GB/T 7714': '{authors}. {title}[{type}]. {journal}, {year}, {volume}({issue}): {pages}.',
+  'APA': '{authors} ({year}). {title}. {journal}.',
+  'MLA': '{authors}. "{title}." {journal}, {year}.',
+  'IEEE': '{authors}, "{title}," {journal}, vol. {volume}, no. {issue}, pp. {pages}, {year}.'
+};
+const $ = id => document.getElementById(id);
+let STATE = null;
+let SUGS = [];
+let chosen = {};         // 句子 index -> 文献 key
+let CHOSEN_REFS = {};    // key -> 文献详情（含不在候选列表里的"当前引用"）
+
+// ---------- 启动 ----------
+window.addEventListener('load', async () => {
+  // 占位符 chips
+  const box = $('chips');
+  for (const [k, v] of Object.entries(PLH)) {
+    const c = document.createElement('span');
+    c.className = 'chip'; c.textContent = '{' + k + '} ' + v;
+    c.title = '点击插入到模板';
+    c.onclick = () => {
+      const t = $('tpl');
+      t.value += '{' + k + '}';
+      t.focus();
+    };
+    box.appendChild(c);
+  }
+  // 预设模板快填
+  const pb = $('presets');
+  for (const [name, tpl] of Object.entries(PRESETS)) {
+    const c = document.createElement('span');
+    c.className = 'chip'; c.textContent = name;
+    c.onclick = () => { $('tpl').value = tpl; updatePreview(); };
+    pb.appendChild(c);
+  }
+  onStyle();
+  await refreshState();
+  // 页面刷新后若服务器还留着上次生成的建议，直接恢复显示
+  if (STATE && STATE.has_suggestions) {
+    try {
+      const j = await get('/api/suggestions');
+      if (j.suggestions && j.suggestions.length) {
+        SUGS = j.suggestions;
+        chosen = j.choices || {};
+        CHOSEN_REFS = j.chosen_refs || {};
+        renderSugs(j.apa_mode);
+        show('genMsg', 'ok', '已恢复上次生成的 ' + SUGS.length +
+          ' 句建议和 ' + Object.keys(chosen).length +
+          ' 处挑选结果（无需重新检索）。');
+      }
+    } catch (e) { /* 忽略 */ }
+  }
+});
+
+async function post(url, data) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(data || {}),
+  });
+  const j = await r.json().catch(() => ({error: '响应解析失败'}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+async function get(url) {
+  const r = await fetch(url);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+function show(id, cls, text) {
+  const el = $(id);
+  el.className = 'msg ' + cls;
+  el.textContent = text;
+}
+function readFileB64(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(fr.result.split(',')[1]);
+    fr.onerror = () => rej(new Error('读取文件失败'));
+    fr.readAsDataURL(file);
+  });
+}
+
+// ---------- 状态 ----------
+async function refreshState() {
+  try {
+    STATE = await get('/api/state');
+    renderState();
+  } catch (e) { /* 忽略 */ }
+}
+function renderState() {
+  const s = STATE;
+  if (s.paper_ready) {
+    $('paperStatus').innerHTML = '已加载：<b>' + esc(s.paper_name) +
+      '</b>，共 <b>' + s.n_sentences + '</b> 句，其中 <b>' + s.n_need +
+      '</b> 句需要引用' + (s.original_docx ? '（Word 原文，支持保留格式导出）' : '（非 Word 原文，导出将生成通用版）');
+    $('expInline').disabled = !s.original_docx;
+  } else {
+    $('paperStatus').textContent = '尚未上传论文';
+    $('expInline').disabled = true;
+  }
+  $('libStatus').textContent = '文献库：' + s.n_lib + ' 条';
+}
+function esc(s) {
+  return String(s || '').replace(/[&<>"]/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+// ---------- 第 1 步 ----------
+async function uploadPaper() {
+  const f = $('paperFile').files[0];
+  if (!f) { show('paperMsg','err','请先选择一个文件'); return; }
+  show('paperMsg','warn','正在解析论文…');
+  try {
+    const b64 = await readFileB64(f);
+    const j = await post('/api/paper', {filename: f.name, data_b64: b64});
+    show('paperMsg','ok','解析完成：共 ' + j.n_sentences +
+      ' 句，其中 ' + j.n_need + ' 句判断需要引用。');
+    await refreshState();
+  } catch (e) { show('paperMsg','err','解析失败：' + e.message); }
+}
+async function uploadText() {
+  const t = $('paperText').value.trim();
+  if (!t) { show('paperMsg','err','粘贴内容为空'); return; }
+  show('paperMsg','warn','正在解析…');
+  try {
+    const j = await post('/api/paper_text', {text: t});
+    show('paperMsg','ok','解析完成：共 ' + j.n_sentences +
+      ' 句，其中 ' + j.n_need + ' 句判断需要引用。');
+    await refreshState();
+  } catch (e) { show('paperMsg','err','解析失败：' + e.message); }
+}
+
+// ---------- 第 2 步 ----------
+async function uploadLib() {
+  const f = $('libFile').files[0];
+  if (!f) { show('libMsg','err','请先选择文献库文件（.bib/.ris/.csv/.enw，知网"EndNote"导出的文件可直接上传）'); return; }
+  try {
+    const b64 = await readFileB64(f);
+    const j = await post('/api/library', {filename: f.name, data_b64: b64});
+    show('libMsg','ok','已导入 ' + j.added + ' 条，共 ' + j.total + ' 条。');
+    await refreshState();
+  } catch (e) { show('libMsg','err','导入失败：' + e.message); }
+}
+async function uploadLibText() {
+  const t = $('libText').value.trim();
+  if (!t) { show('libMsg','err','粘贴内容为空'); return; }
+  try {
+    const j = await post('/api/library_text', {text: t});
+    show('libMsg','ok','已添加 ' + j.added + ' 条，共 ' + j.total + ' 条。');
+    await refreshState();
+  } catch (e) { show('libMsg','err','导入失败：' + e.message); }
+}
+async function clearLib() {
+  try {
+    const j = await post('/api/clear_library', {});
+    show('libMsg','ok','已清空（原有 ' + j.removed + ' 条）。');
+    await refreshState();
+  } catch (e) { show('libMsg','err', e.message); }
+}
+
+async function loadExample(which) {
+  show(which === 'paper' ? 'paperMsg' : 'libMsg', 'warn', '正在载入示例…');
+  try {
+    const j = await post('/api/example', {which});
+    if (which === 'paper') {
+      show('paperMsg','ok','示例论文已载入：共 ' + j.n_sentences +
+        ' 句，其中 ' + j.n_need + ' 句判断需要引用。');
+    } else {
+      show('libMsg','ok','示例文献库已载入 ' + j.added +
+        ' 条，共 ' + j.total + ' 条。');
+    }
+    await refreshState();
+  } catch (e) {
+    show(which === 'paper' ? 'paperMsg' : 'libMsg', 'err', e.message);
+  }
+}
+
+// ---------- 第 3 步 ----------
+function styleVal() {
+  return document.querySelector('input[name=style]:checked').value;
+}
+function onStyle() {
+  const custom = styleVal() === 'custom';
+  $('customBox').classList.toggle('hidden', !custom);
+  updatePreview();
+}
+async function updatePreview() {
+  const st = styleVal();
+  const tpl = st === 'custom' ? $('tpl').value.trim() : '';
+  try {
+    const j = await post('/api/settings',
+      {style: st, custom_template: tpl,
+       topn: +$('topn').value, use_online: $('online').checked});
+    $('preview').innerHTML = '格式预览（示例文献）：<br><b>' +
+      esc(j.preview) + '</b>';
+    $('tplMsg').textContent = '';
+  } catch (e) {
+    $('tplMsg').textContent = '';
+    show('tplMsg','err', e.message);
+    $('preview').innerHTML = '';
+  }
+}
+$('tpl').addEventListener('input', updatePreview);
+$('topn').addEventListener('change', updatePreview);
+$('online').addEventListener('change', updatePreview);
+
+async function saveKey() {
+  const key = $('apiKey').value.trim();
+  show('genMsg','warn','正在保存…');
+  try {
+    await post('/api/settings', {api_key: key});
+    show('genMsg', key ? 'ok' : 'warn',
+      key ? '已保存 AI Key，之后点"生成引用建议"时会自动逐句核对。'
+          : '已清除 AI Key。');
+  } catch (e) {
+    show('genMsg','err','保存失败：' + e.message);
+  }
+}
+
+async function generate() {
+  const btn = $('genBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>正在检索匹配，请稍候…';
+  show('genMsg','warn','正在为每句话查找相关文献' +
+    ($('online').checked ? '（含联网检索，请耐心等待）' : '') + '…');
+  SUGS = []; chosen = {}; CHOSEN_REFS = {};
+  try {
+    await updatePreview();
+    // 生成期间每 1.5 秒轮询一次进度
+    const timer = setInterval(async () => {
+      try {
+        const p = await get('/api/progress');
+        if (p.running && p.total > 0) {
+          show('genMsg','warn','正在检索匹配… 已完成 ' + p.done +
+            ' / ' + p.total + ' 句');
+        }
+      } catch (e) { /* 忽略轮询错误 */ }
+    }, 1500);
+    try {
+      const j = await post('/api/generate', {});
+      SUGS = j.suggestions;
+      renderSugs(j.apa_mode);
+      show('genMsg', SUGS.length ? 'ok' : 'warn',
+        SUGS.length ? '已为 ' + SUGS.length +
+          ' 句找到候选文献，请到第 4 步挑选。' :
+          '没有句子需要引用，或没找到候选文献。可勾选"联网检索"再试。');
+    } finally {
+      clearInterval(timer);
+    }
+  } catch (e) {
+    show('genMsg','err','生成失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔎 生成引用建议';
+  }
+}
+
+// ---------- 第 4 步 ----------
+// 智能分配会把某篇文献复用到别的句子，这篇文献可能不在该句的
+// 推荐列表里。单独显示成一张虚线卡片，同样可以点一下取消。
+function curRefExtra(s) {
+  const k = chosen[s.index];
+  if (!k || s.candidates.some(c => c.key === k)) return '';
+  const r = CHOSEN_REFS[k];
+  if (!r) return '';
+  return `
+    <div class="cand sel extra" data-idx="${s.index}" data-key="${esc(k)}"
+         onclick="pick(this)">
+      <input type="radio" name="r${s.index}" checked>
+      <div class="info">
+        <div class="fmt">${esc(r.fmt)}</div>
+        <div class="meta">当前引用（智能分配复用，不在本句推荐列表中，点一下可取消）｜来源：${esc(r.source)}${r.cited ? '｜被引 ' + esc(r.cited) : ''}${r.url ? `｜<a href="${esc(r.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">查看原文</a>` : ''}</div>
+      </div>
+    </div>`;
+}
+function renderSugs(apa) {
+  const box = $('sugList');
+  if (!SUGS.length) { box.innerHTML = ''; return; }
+  box.innerHTML = SUGS.map((s, si) => `
+    <div class="sent" data-idx="${s.index}">
+      <p class="q"><b>句 ${si + 1}</b>（${esc(s.reason)}）：<br>${esc(s.text)}</p>
+      ${s.candidates.map((c, ci) => `
+        <div class="cand${chosen[s.index] === c.key ? ' sel' : ''}"
+             data-idx="${s.index}" data-key="${esc(c.key)}"
+             onclick="pick(this)">
+          <input type="radio" name="r${s.index}"
+                 ${chosen[s.index] === c.key ? 'checked' : ''}>
+          <div class="info">
+            <div class="fmt">${esc(c.fmt)}</div>
+            <div class="meta">来源：${esc(c.source)}${c.cited ? '｜被引 ' + esc(c.cited) : ''}｜匹配：${esc(c.level)}｜排序：${esc(c.score)}${c.reason ? '｜AI：' + esc(c.reason) : ''}${c.url ? `｜<a href="${esc(c.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">查看原文</a>` : ''}</div>
+          </div>
+        </div>`).join('')}
+      ${curRefExtra(s)}
+      <div class="sentbar">
+        <button class="mini${chosen[s.index] ? '' : ' on'}"
+                onclick="clearSent(${s.index}, this)">⊘ 本句不引用</button>
+        <span class="pickstate">${chosen[s.index]
+          ? '已选 1 条（再点一次可取消）'
+          : '本句不引用，导出时自动跳过'}</span>
+      </div>
+    </div>`).join('');
+  updateExpStatus();
+}
+function countUnique() {
+  return new Set(Object.values(chosen)).size;
+}
+function updateExpStatus() {
+  const n = Object.keys(chosen).length;
+  const u = countUnique();
+  const t = +$('refTarget').value || 0;
+  const total = SUGS.length;
+  $('expStatus').textContent = n
+    ? ('已选 ' + n + ' 处引用，共用到 ' + u + ' 篇不同文献' +
+       (total > n ? '，' + (total - n) + ' 句未引用' : '') +
+       (t ? '（目标不超过 ' + t + ' 篇）' : '') + '，可以导出了。')
+    : (total ? '还没有选任何文献（' + total +
+        ' 句均为「本句不引用」），导出将不含引用编号。' : '');
+}
+// 让整句的蓝框、圆点、底部提示三者完全一致
+function syncSent(card) {
+  const idx = +card.dataset.idx;
+  // 取消或改选之后，"候选列表外的当前引用"卡片就不再有效，直接移除
+  card.querySelectorAll('.cand.extra').forEach(c => {
+    if (chosen[idx] !== c.dataset.key) c.remove();
+  });
+  card.querySelectorAll('.cand').forEach(c => {
+    const on = chosen[idx] === c.dataset.key;
+    c.classList.toggle('sel', on);
+    const r = c.querySelector('input[type=radio]');
+    if (r) r.checked = on;
+  });
+  const bar = card.querySelector('.sentbar');
+  if (bar) {
+    const has = !!chosen[idx];
+    bar.querySelector('.mini').classList.toggle('on', !has);
+    bar.querySelector('.pickstate').textContent = has
+      ? '已选 1 条（再点一次可取消）'
+      : '本句不引用，导出时自动跳过';
+  }
+}
+// 点一下选中，再点一下同一条就取消
+function pick(el) {
+  const idx = +el.dataset.idx, key = el.dataset.key;
+  if (chosen[idx] === key) delete chosen[idx];
+  else chosen[idx] = key;
+  syncSent(el.closest('.sent'));
+  updateExpStatus();
+  saveChoices();
+}
+// 每句下方的「⊘ 本句不引用」
+function clearSent(idx, el) {
+  delete chosen[idx];
+  syncSent(el.closest('.sent'));
+  updateExpStatus();
+  saveChoices();
+}
+function clearAll() {
+  if (!SUGS.length) { alert('请先生成建议'); return; }
+  if (!confirm('确定清空所有句子的文献选择吗？\n检索结果不会删除，之后可以重新挑选或重新「智能分配」。')) return;
+  chosen = {};
+  renderSugs(false);
+  show('genMsg','ok','已清空全部选择，现在所有句子都不引用文献。');
+  saveChoices();
+}
+// 每次挑选自动保存到服务器，刷新页面不丢（400ms 内合并成一次请求）
+let saveTimer = null;
+function saveChoices() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    post('/api/choose', {choices: chosen}).catch(() => {});
+  }, 400);
+}
+function takeFirst() {
+  if (!SUGS.length) { alert('请先生成建议'); return; }
+  SUGS.forEach(s => { chosen[s.index] = s.candidates[0].key; });
+  renderSugs(false);
+  show('genMsg','ok','已一键采用每句的第一条候选。');
+  saveChoices();
+}
+async function autoFill() {
+  if (!SUGS.length) { alert('请先生成引用建议'); return; }
+  const target = +$('refTarget').value || 0;
+  show('genMsg','warn','正在按目标数量智能分配…');
+  try {
+    const j = await post('/api/auto_fill', {target});
+    chosen = j.choices || {};
+    CHOSEN_REFS = j.chosen_refs || {};
+    renderSugs(false);
+    show('genMsg','ok','智能分配完成：共 ' + j.n_chosen + ' 处引用，用到 ' +
+      j.n_unique + ' 篇不同文献' +
+      (j.target ? '（目标不超过 ' + j.target + ' 篇）' : '（未设目标）') +
+      '。可以检查后导出。');
+  } catch (e) {
+    show('genMsg','err','分配失败：' + e.message);
+  }
+}
+async function doExport(kind) {
+  if (!SUGS.length) { alert('请先生成引用建议'); return; }
+  if (!Object.keys(chosen).length && !confirm('还没有勾选任何文献，确定导出空引用吗？')) return;
+  $('expStatus').textContent = '正在导出…';
+  clearTimeout(saveTimer);
+  try {
+    await post('/api/choose', {choices: chosen});
+    window.location.href = '/api/export?kind=' + kind;
+    setTimeout(() => {
+      $('expStatus').textContent = '已开始下载（若浏览器拦截了下载，请允许弹出）。';
+    }, 800);
+  } catch (e) {
+    $('expStatus').textContent = '导出失败：' + e.message;
+  }
+}
+</script>
+</body>
+</html>
